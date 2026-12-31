@@ -6,10 +6,13 @@ that a person approved with exactly these arguments; the check is here, at the l
 the outside world, and not in the agent.
 """
 
+from collections.abc import Callable
+from functools import wraps
 from typing import Annotated, Any
 
 from mcp.server import MCPServer
 from mcp.server.mcpserver import Context
+from mcp.server.mcpserver.exceptions import ToolError
 from mcp_types import ToolAnnotations
 from pydantic import Field
 
@@ -39,6 +42,23 @@ class NotApproved(ConnectorError):
     pass
 
 
+def _register(server: MCPServer, annotations: ToolAnnotations) -> Callable:
+    """Add a tool. The server hides the text of unknown exceptions from clients, so the ones that
+    are written for people are passed on as tool errors."""
+
+    def add(tool: Callable) -> Callable:
+        @wraps(tool)
+        async def run(*args, **kwargs):
+            try:
+                return await tool(*args, **kwargs)
+            except ConnectorError as error:
+                raise ToolError(str(error)) from error
+
+        return server.tool(annotations=annotations)(run)
+
+    return add
+
+
 def _call_id(ctx: Context) -> str | None:
     meta = ctx.request_context.meta or {}
     value = meta.get(CALL_META) if isinstance(meta, dict) else getattr(meta, CALL_META, None)
@@ -57,7 +77,7 @@ async def _approved(ctx: Context, tool: str, arguments: dict) -> str:
 
 
 def _add_read_tools(server: MCPServer) -> None:
-    @server.tool(annotations=READ)
+    @_register(server, READ)
     async def find_accounts(
         ctx: Context,
         query: Annotated[str, Field(description="Part of the company name, or empty for all")] = "",
@@ -67,7 +87,7 @@ def _add_read_tools(server: MCPServer) -> None:
         accounts = await crm.find_accounts(query)
         return {"accounts": [account.model_dump() for account in accounts]}
 
-    @server.tool(annotations=READ)
+    @_register(server, READ)
     async def match_customers(
         ctx: Context,
         customer_numbers: Annotated[list[str], Field(description="ERP numbers, like CUST-00412")],
@@ -96,7 +116,7 @@ def _add_read_tools(server: MCPServer) -> None:
                 )
         return {"matched": matched, "needs_confirmation": unsure}
 
-    @server.tool(annotations=READ)
+    @_register(server, READ)
     async def list_orders(
         ctx: Context,
         customer_number: Annotated[str, Field(description="ERP number, or empty for all")] = "",
@@ -107,7 +127,7 @@ def _add_read_tools(server: MCPServer) -> None:
         orders = await erp.list_orders(status, customer_number)
         return {"orders": [order.model_dump(mode="json") for order in orders]}
 
-    @server.tool(annotations=READ)
+    @_register(server, READ)
     async def list_delayed_orders(
         ctx: Context,
         min_days_late: Annotated[int, Field(ge=1, description="Ignore shorter delays")] = 1,
@@ -118,7 +138,7 @@ def _add_read_tools(server: MCPServer) -> None:
         orders.sort(key=lambda order: -order.days_late)
         return {"orders": [order.model_dump(mode="json") for order in orders]}
 
-    @server.tool(annotations=READ)
+    @_register(server, READ)
     async def check_stock(
         ctx: Context, sku: Annotated[str, Field(description="Item code, like BTL-750")]
     ) -> dict[str, Any]:
@@ -128,7 +148,7 @@ def _add_read_tools(server: MCPServer) -> None:
 
 
 def _add_write_tools(server: MCPServer) -> None:
-    @server.tool(annotations=WRITE)
+    @_register(server, WRITE)
     async def send_email(ctx: Context, to: str, subject: str, body: str) -> dict[str, Any]:
         """Send an email to one person. A person approves it first."""
         arguments = {"to": to, "subject": subject, "body": body}
@@ -136,7 +156,7 @@ def _add_write_tools(server: MCPServer) -> None:
             **arguments, key=await _approved(ctx, "send_email", arguments)
         )
 
-    @server.tool(annotations=WRITE)
+    @_register(server, WRITE)
     async def post_message(ctx: Context, channel: str, text: str) -> dict[str, Any]:
         """Post to a chat channel, such as #sales. A person approves it first."""
         arguments = {"channel": channel, "text": text}
@@ -144,7 +164,7 @@ def _add_write_tools(server: MCPServer) -> None:
             **arguments, key=await _approved(ctx, "post_message", arguments)
         )
 
-    @server.tool(annotations=WRITE)
+    @_register(server, WRITE)
     async def add_account_note(ctx: Context, account_id: str, text: str) -> dict[str, Any]:
         """Add a note to a CRM account. A person approves it first."""
         arguments = {"account_id": account_id, "text": text}
