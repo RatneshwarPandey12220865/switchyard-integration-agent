@@ -1,0 +1,64 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Overpass Variable", system-ui, sans-serif;
+
+  --color-paper: #ffffff;
+  --color-ground: #f1f3f8;
+  --color-ink: #141a3a;
+  --color-soft: #565d7a;
+  --color-rule: #d5d9e5;
+
+  /* One colour per connected system, like the lines of a network map. */
+  --color-crm: #0f62d0;
+  --color-erp: #e8590c;
+  --color-mail: #00875a;
+  --color-chat: #a626a4;
+
+  --color-wait: #7a5200;
+  --color-wait-wash: #fff3cf;
+  --color-bad: #b3232a;
+  --color-bad-wash: #fde9e9;
+}
+
+@layer base {
+  html {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-size: 16px;
+  }
+  body {
+    min-height: 100dvh;
+  }
+  h1,
+  h2,
+  h3 {
+    font-weight: 800;
+    letter-spacing: -0.015em;
+    line-height: 1.15;
+    text-wrap: balance;
+  }
+  button:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-crm);
+    outline-offset: 2px;
+  }
+}
+
+@keyframes arriving {
+  50% {
+    r: 9px;
+    opacity: 0.45;
+  }
+}
+.arriving {
+  animation: arriving 1.2s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .arriving {
+    animation: none;
+  }
+}
