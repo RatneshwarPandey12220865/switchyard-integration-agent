@@ -1,5 +1,6 @@
 import os
 import sys
+from importlib import import_module
 from pathlib import Path
 
 os.environ.setdefault("SWITCHYARD_DATABASE_URL", "sqlite+aiosqlite:///./test.db")
@@ -28,10 +29,7 @@ def _load_sandbox():
     folder = str(Path(__file__).parents[2] / "sandbox")
     sys.path.insert(0, folder)
     try:
-        import app.main as main
-        import app.state as state
-
-        return main, state
+        return import_module("app.main"), import_module("app.state")
     finally:
         sys.path.remove(folder)
         for name in [name for name in sys.modules if name.split(".")[0] == "app"]:
