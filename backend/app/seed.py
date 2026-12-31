@@ -5,9 +5,8 @@ import asyncio
 from sqlalchemy import select
 
 from app.config import get_settings
-from app.connectors import tokens
 from app.db import session
-from app.models import Connection, User
+from app.models import User
 from app.security import hash_password
 
 PASSWORD = "switchyard-demo"
@@ -27,9 +26,6 @@ async def seed() -> bool:
         password = hash_password(PASSWORD)
         for name, email, role in PEOPLE:
             db.add(User(name=name, email=email, role=role, password_hash=password))
-        for system in tokens.SYSTEMS:
-            if await db.get(Connection, system) is None:
-                db.add(Connection(system=system, failures=0))
         await db.commit()
     return True
 
