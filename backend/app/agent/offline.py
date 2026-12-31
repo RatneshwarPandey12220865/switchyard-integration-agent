@@ -61,7 +61,7 @@ class OfflinePlanner:
             "list_orders",
         )
         if any(item["error"] for name in reads for item in done.get(name, [])):
-            return self._answer(f"I had to stop. {failed[0]}")
+            return self._answer(f"I had to stop. {failed[0].rstrip('.')}.")
 
         text = question.lower()
         sku = re.search(r"\b[A-Z]{3}-[A-Z0-9]{2,4}\b", question)
@@ -159,7 +159,8 @@ class OfflinePlanner:
             calls.append(("send_email", {"to": email, "subject": subject, "body": body}))
         for account_id, items in by_account.items():
             numbers = ", ".join(order["number"] for order in items)
-            note = f"Account manager told about delayed order {numbers}."
+            word = "order" if len(items) == 1 else "orders"
+            note = f"Account manager told about delayed {word} {numbers}."
             calls.append(("add_account_note", {"account_id": account_id, "text": note}))
         return calls
 
@@ -184,7 +185,7 @@ class OfflinePlanner:
                 parts.append(f"{_plural(sent, noun)} {verb}.")
             if declined:
                 reason = next(item["error"] for item in results if item["error"])
-                parts.append(f"{_plural(declined, noun)} did not: {reason}")
+                parts.append(f"{_plural(declined, noun)} did not: {reason.rstrip('.')}.")
         unsure = matches["needs_confirmation"]
         if unsure:
             names = " and ".join(str(item["customer_name"]).title() for item in unsure)
