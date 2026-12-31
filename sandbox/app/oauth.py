@@ -93,7 +93,7 @@ async def token(
     redirect_uri: str = Form(default=""),
     refresh_token: str = Form(default=""),
 ) -> dict:
-    await misbehave(system)
+    await misbehave(system, signing_in=True)
     if (client_id, client_secret) != (CLIENT_ID, CLIENT_SECRET):
         raise HTTPException(401, "invalid_client")
     if grant_type == "client_credentials" and system in MACHINE:

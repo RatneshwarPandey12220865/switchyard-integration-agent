@@ -114,6 +114,7 @@ async def test_breaker_opens_then_lets_one_call_try_again(sandbox):
 async def test_rate_limit_does_not_open_the_breaker(sandbox):
     await crm.find_accounts()
     sandbox.modes["crm"] = "throttled"
+    await http.call("crm", "GET", "/v1/accounts")  # uses up this second
     for _ in range(3):
         with pytest.raises(Unavailable, match="limiting"):
             await http.call("crm", "GET", "/v1/accounts")
