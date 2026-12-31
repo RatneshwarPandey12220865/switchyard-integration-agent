@@ -23,6 +23,8 @@ class Settings(BaseSettings):
 
     # Where the company systems live. The sandbox serves all four.
     systems_url: str = "http://127.0.0.1:8200"
+    # The same systems as seen from a browser, for the consent page.
+    browser_systems_url: str = "http://localhost:8200"
     # The sandbox controls (outages, delays) are offered in the interface when this is true.
     sandbox_controls: bool = True
     oauth_client_id: str = "switchyard"
