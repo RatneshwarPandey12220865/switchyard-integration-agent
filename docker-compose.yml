@@ -1,0 +1,83 @@
+x-backend: &backend
+  build: ./backend
+  image: switchyard-backend
+  environment: &environment
+    SWITCHYARD_DATABASE_URL: postgresql+asyncpg://switchyard:switchyard@postgres:5432/switchyard
+    SWITCHYARD_REDIS_URL: redis://redis:6379/0
+    SWITCHYARD_SYSTEMS_URL: http://sandbox:8200
+    SWITCHYARD_BROWSER_SYSTEMS_URL: http://localhost:8200
+    SWITCHYARD_PUBLIC_URL: http://localhost:3100
+    SWITCHYARD_JWT_SECRET: ${SWITCHYARD_JWT_SECRET:-development-only-secret-change-me-now}
+    ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: switchyard
+      POSTGRES_PASSWORD: switchyard
+      POSTGRES_DB: switchyard
+    volumes: [postgres:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U switchyard"]
+      interval: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    volumes: [redis:/data]
+    command: redis-server --appendonly yes
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      retries: 20
+
+  # The simulated CRM, ERP, mail and chat. Nothing it "sends" leaves this container.
+  sandbox:
+    build: ./sandbox
+    environment:
+      SANDBOX_WEBHOOK_URL: http://api:8100/api/events/erp
+    ports: ["8200:8200"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8200/health')"]
+      interval: 5s
+      retries: 12
+
+  prepare:
+    <<: *backend
+    command: sh -c "python -m app.prestart && python -m app.seed"
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    <<: *backend
+    ports: ["8100:8100"]
+    depends_on:
+      prepare: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+      sandbox: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8100/api/health')"]
+      interval: 5s
+      retries: 12
+
+  # Add more with: docker compose up --scale worker=3
+  worker:
+    <<: *backend
+    command: python -m app.queue
+    depends_on:
+      prepare: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+      sandbox: { condition: service_healthy }
+
+  web:
+    build: ./frontend
+    environment:
+      API_URL: http://api:8100
+    ports: ["3100:3100"]
+    depends_on:
+      api: { condition: service_healthy }
+
+volumes:
+  postgres:
+  redis:
