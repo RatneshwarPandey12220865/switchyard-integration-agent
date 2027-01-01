@@ -2,7 +2,7 @@
 
 It recognises three kinds of request by keywords: delayed orders (optionally telling the account
 managers), stock of an item, and an overview of one customer. It uses the same tools, approvals and
-history as Claude and looks at earlier tool results to decide what comes next.
+history as a language model and looks at earlier tool results to decide what comes next.
 """
 
 import json
@@ -17,7 +17,7 @@ HELP = (
     "I am running without a language model, so I only know a few requests. Try: "
     '"Find customers whose orders are delayed and notify the account manager", '
     '"How much stock do we have of TWL-HOT?" or "Give me an overview of Tidewater Hotels". '
-    "Set ANTHROPIC_API_KEY to ask anything."
+    "Set DEEPSEEK_API_KEY to ask anything."
 )
 
 

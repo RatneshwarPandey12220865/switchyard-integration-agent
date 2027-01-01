@@ -1,10 +1,9 @@
 """Decides the next step of a run: call tools, or answer.
 
-Messages use the Claude Messages API format throughout. The history only ever grows, and the
-model's own content blocks go back to it unchanged.
+The history uses the format of the Claude Messages API for every provider. It only ever grows, and
+the model's own content blocks go back to it unchanged.
 """
 
-import os
 from dataclasses import dataclass, field
 from functools import lru_cache
 from typing import Protocol
@@ -123,17 +122,20 @@ class ClaudePlanner:
 
 @lru_cache
 def get_planner() -> Planner:
+    settings = get_settings()
+    if settings.provider == "deepseek":
+        from app.agent.deepseek import DeepSeekPlanner
+
+        key = settings.deepseek_api_key.get_secret_value()
+        return DeepSeekPlanner(key, settings.deepseek_model, settings.deepseek_effort)
+    if settings.provider == "claude":
+        return ClaudePlanner(settings.claude_model, settings.claude_effort)
     from app.agent.offline import OfflinePlanner
 
-    settings = get_settings()
-    has_credential = os.getenv("ANTHROPIC_API_KEY") or os.getenv("ANTHROPIC_AUTH_TOKEN")
-    if settings.llm_provider == "claude" or (settings.llm_provider == "auto" and has_credential):
-        return ClaudePlanner(settings.claude_model, settings.claude_effort)
     return OfflinePlanner()
 
 
 def planner_name() -> str:
-    from app.agent.offline import OfflinePlanner
-
-    offline = isinstance(get_planner(), OfflinePlanner)
-    return "offline-planner" if offline else get_settings().claude_model
+    settings = get_settings()
+    names = {"deepseek": settings.deepseek_model, "claude": settings.claude_model}
+    return names.get(settings.provider, "offline-planner")

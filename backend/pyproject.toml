@@ -23,6 +23,7 @@ dependencies = [
   "langgraph-checkpoint-sqlite>=3.0",
   "langgraph-checkpoint-postgres>=3.0",
   "anthropic>=1.0",
+  "openai>=3.77",
   "mcp>=2.0",
 ]
 

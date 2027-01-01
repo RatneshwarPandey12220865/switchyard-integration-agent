@@ -8,6 +8,8 @@ x-backend: &backend
     SWITCHYARD_BROWSER_SYSTEMS_URL: http://localhost:8200
     SWITCHYARD_PUBLIC_URL: http://localhost:3100
     SWITCHYARD_JWT_SECRET: ${SWITCHYARD_JWT_SECRET:-development-only-secret-change-me-now}
+    DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+    SWITCHYARD_DEEPSEEK_MODEL: ${SWITCHYARD_DEEPSEEK_MODEL:-deepseek-flash}
     ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
 
 services:
