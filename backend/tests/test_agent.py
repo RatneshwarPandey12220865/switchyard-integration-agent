@@ -1,8 +1,10 @@
 import itertools
 from datetime import timedelta
+from types import SimpleNamespace
 
 import fakeredis
 import pytest
+from redis.exceptions import TimeoutError as RedisTimeoutError
 from sqlalchemy import select, update
 
 from app import queue, services
@@ -221,3 +223,31 @@ async def test_worker_takes_over_from_one_that_died(sandbox, monkeypatch):
     assert await queue.work(redis, "other", block_ms=1) == 1
     assert (await look(run.id))[0].status == "succeeded"
     assert (await redis.xpending(queue.STREAM, queue.GROUP))["pending"] == 0
+
+
+async def test_waiting_for_work_does_not_race_the_connection_timeout(monkeypatch):
+    monkeypatch.setattr(queue, "_redis", None)
+    settings = SimpleNamespace(redis_url="redis://127.0.0.1:6379/0")
+    monkeypatch.setattr(queue, "get_settings", lambda: settings)
+    options = queue.connect().connection_pool.connection_kwargs
+    assert options["socket_timeout"] * 1000 > queue.BLOCK_MS
+
+
+async def test_worker_survives_a_redis_timeout(database, monkeypatch):
+    attempts = []
+
+    async def work(redis, worker):
+        attempts.append(worker)
+        if len(attempts) == 1:
+            raise RedisTimeoutError("Timeout reading from redis:6379")
+        raise ProcessDied
+
+    async def no_wait(seconds):
+        pass
+
+    monkeypatch.setattr(queue, "connect", lambda: fakeredis.FakeAsyncRedis(decode_responses=True))
+    monkeypatch.setattr(queue, "work", work)
+    monkeypatch.setattr(queue, "asyncio", SimpleNamespace(sleep=no_wait))
+    with pytest.raises(ProcessDied):
+        await queue.main()
+    assert len(attempts) == 2

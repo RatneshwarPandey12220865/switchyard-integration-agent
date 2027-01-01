@@ -13,6 +13,7 @@ from time import monotonic
 from redis.asyncio import Redis
 from redis.exceptions import ConnectionError as RedisConnectionError
 from redis.exceptions import ResponseError
+from redis.exceptions import TimeoutError as RedisTimeoutError
 
 from app.agent.runner import LEASE, advance, unfinished_runs
 from app.config import get_settings
@@ -20,6 +21,10 @@ from app.config import get_settings
 log = logging.getLogger(__name__)
 STREAM, GROUP = "switchyard:runs", "workers"
 SWEEP_SECONDS = 60
+BLOCK_MS = 5000
+# Must be longer than BLOCK_MS. The client gives up after 5 seconds by default, which would race
+# with a quiet queue and look like a broken connection.
+SOCKET_TIMEOUT_SECONDS = 30
 _tasks: set[asyncio.Task] = set()
 _redis: Redis | None = None
 
@@ -27,7 +32,11 @@ _redis: Redis | None = None
 def connect() -> Redis:
     global _redis
     if _redis is None:
-        _redis = Redis.from_url(get_settings().redis_url, decode_responses=True)
+        _redis = Redis.from_url(
+            get_settings().redis_url,
+            decode_responses=True,
+            socket_timeout=SOCKET_TIMEOUT_SECONDS,
+        )
     return _redis
 
 
@@ -54,7 +63,7 @@ async def ensure_group(redis: Redis) -> None:
             raise
 
 
-async def take(redis: Redis, worker: str, block_ms: int = 5000) -> list[tuple[str, dict]]:
+async def take(redis: Redis, worker: str, block_ms: int = BLOCK_MS) -> list[tuple[str, dict]]:
     """Messages to work on: first those another worker left behind, then new ones."""
     idle = int(LEASE.total_seconds() * 1000)
     _, abandoned, *_ = await redis.xautoclaim(STREAM, GROUP, worker, idle, count=1)
@@ -64,7 +73,7 @@ async def take(redis: Redis, worker: str, block_ms: int = 5000) -> list[tuple[st
     return fresh[0][1] if fresh else []
 
 
-async def work(redis: Redis, worker: str, block_ms: int = 5000) -> int:
+async def work(redis: Redis, worker: str, block_ms: int = BLOCK_MS) -> int:
     messages = await take(redis, worker, block_ms)
     for message_id, fields in messages:
         await advance(fields["run_id"])
@@ -88,7 +97,7 @@ async def main() -> None:
                     await advance(run_id)
                 swept = monotonic()
             await work(redis, worker)
-        except (RedisConnectionError, OSError):
+        except (RedisConnectionError, RedisTimeoutError, OSError):
             log.warning("Redis is not reachable, trying again in 2 seconds")
             await asyncio.sleep(2)
 
