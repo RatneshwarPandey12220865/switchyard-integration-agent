@@ -55,13 +55,19 @@ message leaves your machine.
 ### Choosing the model
 
 With no credential, an **offline planner** handles a few kinds of request (delayed orders, stock,
-customer overview) with fixed rules. It uses the same tools, approvals and history. To ask anything
-in your own words, set `ANTHROPIC_API_KEY`, which switches to Claude Opus 5.6. That model needs
-30-day data retention on the account. If a request is declined by a safety classifier, it is retried
-on a fallback model.
+customer overview) with fixed rules. It uses the same tools, approvals and history. A
+language model lets you ask anything in your own words.
 
-The Claude planner is covered by tests with a stubbed client. It has not been run against the live
-API in this repository.
+To use DeepSeek, create a key at [platform.deepseek.com](https://platform.deepseek.com/api_keys),
+copy `.env.example` to `.env` and put the key in `DEEPSEEK_API_KEY`. Docker Compose and a local start
+both read that file, and it is ignored by Git. The model is `deepseek-flash`; set
+`SWITCHYARD_DEEPSEEK_MODEL=deepseek-v4-pro` for the larger one.
+
+Claude Opus 5.6 is the alternative: leave the DeepSeek key empty and set `ANTHROPIC_API_KEY` in the
+environment. It needs 30-day data retention on the account, and a request that a safety classifier
+declines is retried on a fallback model.
+
+Costs are counted at DeepSeek's peak prices, so the real bill is the same or lower. Both paths are covered by tests that replace the server. Neither has been run against the live API in this repository.
 
 ## How it works
 
